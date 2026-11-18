@@ -49,9 +49,7 @@ class AdminDiscountSerializer(serializers.ModelSerializer):
         return [{"id": c.id, "name": c.name, "slug": c.slug} for c in obj.categories.all()]
 
     def get_product_count(self, obj) -> int:
-        """Products this discount covers right now (a category counts its products, sub-categories included)."""
-        if obj.target_type == DiscountTarget.PRODUCTS:
-            return len(obj.products.all())
+        """De-duplicated products this discount covers now (categories, chosen products, or both)."""
         return len(services.target_product_ids(obj))
 
     def get_label(self, obj) -> str:
@@ -75,23 +73,39 @@ class AdminDiscountSerializer(serializers.ModelSerializer):
         if starts and ends and ends <= starts:
             errors["ends_at"] = "The end must be after the start."
 
-        if target == DiscountTarget.CATEGORY:
-            categories = attrs.get("categories")
-            if categories is None and self.instance is not None:
-                categories = list(self.instance.categories.all())
-            if not categories:
+        def saved(key):
+            value = attrs.get(key)
+            if value is None and self.instance is not None:
+                value = list(getattr(self.instance, key).all())
+            return value
+
+        def live_products():
+            return [p for p in (saved("products") or []) if not getattr(p, "is_deleted", False)]
+
+        if target == DiscountTarget.ALL:
+            attrs["categories"] = []  # All products has no explicit targets
+            attrs["products"] = []
+        elif target == DiscountTarget.CATEGORY:
+            if not saved("categories"):
                 errors["category_ids"] = "Choose at least one category."
-            attrs["products"] = []  # a category discount has no product list
+            attrs["products"] = []  # categories only
         elif target == DiscountTarget.PRODUCTS:
-            products = attrs.get("products")
-            if products is None and self.instance is not None:
-                products = list(self.instance.products.all())
-            products = [p for p in (products or []) if not getattr(p, "is_deleted", False)]
+            products = live_products()
             if not products:
                 errors["product_ids"] = "Choose at least one product."
             elif "products" in attrs:
                 attrs["products"] = products
-            attrs["categories"] = []  # and a product discount no categories
+            attrs["categories"] = []  # products only
+        elif target == DiscountTarget.MIXED:
+            products = live_products()
+            if not saved("categories"):
+                errors["category_ids"] = "Choose at least one category."
+            if not products:
+                errors["product_ids"] = "Choose at least one product."
+            elif "products" in attrs:
+                attrs["products"] = products
+        else:
+            errors["target_type"] = "Choose what the discount applies to."
 
         if kind in PRODUCT_KINDS:
             value = get("value")
@@ -109,13 +123,12 @@ class AdminDiscountSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(errors)
 
         if kind == DiscountKind.FIXED and get("value") is not None:
-            if target == DiscountTarget.PRODUCTS:
-                ids = {p.pk for p in (attrs.get("products") or (self.instance.products.all() if self.instance else []))}
+            if target == DiscountTarget.ALL:
+                ids = services.all_product_ids()
             else:
-                categories = attrs.get("categories")
-                if categories is None and self.instance is not None:
-                    categories = list(self.instance.categories.all())
-                ids = services.category_product_ids(c.pk for c in categories or [])
+                # OR semantics: every individually chosen product plus every product in the chosen categories.
+                ids = {p.pk for p in live_products()}
+                ids |= services.category_product_ids(c.pk for c in (saved("categories") or []))
             too_cheap = services.items_priced_below(ids, get("value"))
             if too_cheap:
                 raise serializers.ValidationError({"value": (

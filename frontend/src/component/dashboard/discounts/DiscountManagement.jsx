@@ -24,11 +24,16 @@ const SEARCH_DELAY_MS = 350;
 
 // The backend sends a ready-made `label` (apps.discounts.models.promotion_label) for every kind, e.g. "Buy 3, get 20% off".
 const valueText = (d, symbol) => d.label || (d.kind === "percentage" ? `${Number(d.value)}%` : `${formatPrice(d.value, symbol)} OFF`);
-const targetText = (d) => {
-  if (d.target_type !== "category") return `${d.product_count} product${d.product_count === 1 ? "" : "s"}`;
-  const names = (d.categories ?? []).map((c) => c.name);
-  if (names.length === 0) return "No categories";
+const nameSummary = (items, empty) => {
+  const names = (items ?? []).map((i) => i.name);
+  if (names.length === 0) return empty;
   return names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2} more`;
+};
+const targetText = (d) => {
+  if (d.target_type === "all") return "All products";
+  if (d.target_type === "mixed") return `${nameSummary(d.categories, "No categories")} · ${nameSummary(d.products, "no products")}`;
+  if (d.target_type === "category") return nameSummary(d.categories, "No categories");
+  return nameSummary(d.products, `${d.product_count} product${d.product_count === 1 ? "" : "s"}`);
 };
 
 function StatusBadge({ status }) {
@@ -56,10 +61,10 @@ function DeleteButton({ d, onDelete }) {
   );
 }
 
-// Admin → Discounts over /admin/discounts/ (apps.discounts — IsAdmin). Automatic price reductions on a category or on
-// chosen products for a start–end window; prices are worked out by the backend everywhere. Search, status (active /
-// scheduled / expired / inactive — from the switch, the dates and the current time), type and target filters run on the
-// server with pagination.
+// Admin → Discounts over /admin/discounts/ (apps.discounts — IsAdmin). Automatic price reductions on all products, chosen
+// categories, chosen products, or both (combined with OR) for a start–end window; prices are worked out by the backend
+// everywhere. Search, status (active / scheduled / expired / inactive — from the switch, the dates and the current time),
+// type and target filters run on the server with pagination.
 export default function DiscountManagement({ initialDiscounts, initialCount, currencySymbol }) {
   const [discounts, setDiscounts] = useState(initialDiscounts);
   const [count, setCount] = useState(initialCount);

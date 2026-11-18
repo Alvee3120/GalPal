@@ -176,6 +176,71 @@ def test_category_discount_needs_at_least_one_category(auth_client, admin_user):
     assert auth_client(admin_user).post(A, body, format="json").status_code == 400
 
 
+# --- categories + specific products (OR semantics) -------------------------------------------------------------------
+
+
+def test_mixed_target_covers_categories_and_products_without_double_discounting():
+    women = Category.objects.create(name="Women", slug="women")
+    saree = Category.objects.create(name="Saree", slug="saree")
+    in_women, in_saree, explicit, overlap, outside = (product("1000.00") for _ in range(5))
+    ProductCategory.objects.create(product=in_women, category=women, is_primary=True)
+    ProductCategory.objects.create(product=in_saree, category=saree, is_primary=True)
+    ProductCategory.objects.create(product=overlap, category=women, is_primary=True)
+
+    make(target="mixed", categories=[women, saree], products=[explicit, overlap], value="10")
+
+    for p in (in_women, in_saree, explicit, overlap):
+        assert fresh(p).effective_price == Decimal("900.00"), p.pk
+    # Selected explicitly AND inside a chosen category: still a single 10% reduction, not 19%.
+    assert fresh(overlap).effective_price == Decimal("900.00") and fresh(overlap).discount_percentage == 10
+    assert fresh(outside).effective_price == Decimal("1000.00")
+
+
+def test_all_products_target_prices_every_published_product():
+    published = product("1000.00")
+    draft = ProductFactory(status="draft", regular_price=Decimal("1000.00"), discount_price=None)
+    make(target="all", value="25")
+    assert fresh(published).effective_price == Decimal("750.00")
+    assert fresh(draft).effective_price == Decimal("1000.00")  # only published products are covered
+
+
+def test_admin_saves_categories_and_products_together(auth_client, admin_user):
+    women = Category.objects.create(name="Women", slug="women")
+    in_women, explicit = product("1000.00"), product("1000.00")
+    ProductCategory.objects.create(product=in_women, category=women, is_primary=True)
+    body = {
+        "name": "Mixed", "kind": "percentage", "value": "10", "target_type": "mixed",
+        "category_ids": [women.pk], "product_ids": [explicit.pk, in_women.pk], **window(),
+    }
+    response = auth_client(admin_user).post(A, body, format="json")
+    assert response.status_code == 201, response.json()
+    discount = Discount.objects.get(pk=response.json()["id"])
+    assert list(discount.categories.values_list("id", flat=True)) == [women.pk]
+    assert set(discount.products.values_list("id", flat=True)) == {explicit.pk, in_women.pk}
+    assert response.json()["product_count"] == 2  # in_women (category) + explicit, de-duplicated
+
+
+def test_editing_a_mixed_discount_keeps_both_selections(auth_client, admin_user):
+    women = Category.objects.create(name="Women", slug="women")
+    in_women, explicit = product("1000.00"), product("1000.00")
+    ProductCategory.objects.create(product=in_women, category=women, is_primary=True)
+    discount = make(target="mixed", categories=[women], products=[explicit, in_women], value="10")
+    response = auth_client(admin_user).patch(f"{A}{discount.pk}/", {"name": "Renamed"}, format="json")
+    assert response.status_code == 200, response.json()
+    discount.refresh_from_db()
+    assert list(discount.categories.values_list("id", flat=True)) == [women.pk]
+    assert set(discount.products.values_list("id", flat=True)) == {explicit.pk, in_women.pk}
+
+
+@pytest.mark.parametrize("override", [{"category_ids": []}, {"product_ids": []}])
+def test_mixed_target_needs_categories_and_products(auth_client, admin_user, override):
+    category = Category.objects.create(name="Women", slug="women")
+    p = product("1000.00")
+    body = {"name": "Mixed", "kind": "percentage", "value": "10", "target_type": "mixed",
+            "category_ids": [category.pk], "product_ids": [p.pk], **window(), **override}
+    assert auth_client(admin_user).post(A, body, format="json").status_code == 400
+
+
 # --- storefront: homepage sections ---------------------------------------------------------------------------------------
 
 

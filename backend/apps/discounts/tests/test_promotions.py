@@ -390,3 +390,34 @@ def test_a_three_for_two_promotion_needs_no_quantity_fields(auth_client, admin_u
     body = {"name": "3 for 2", "kind": "three_for_two", "target_type": "products", "product_ids": [p.pk],
             "starts_at": starts.isoformat(), "ends_at": ends.isoformat()}
     assert auth_client(admin_user).post(A, body, format="json").status_code == 201
+
+
+# --- categories + specific products (OR semantics) -------------------------------------------------------------------
+
+
+def test_mixed_target_promotion_covers_categories_and_products():
+    women = Category.objects.create(name="Women", slug="women")
+    in_cat, explicit, outside = product("400.00"), product("400.00"), product("400.00")
+    ProductCategory.objects.create(product=in_cat, category=women, is_primary=True)
+    make(DiscountKind.THREE_FOR_TWO, target="mixed", categories=[women], products=[explicit, in_cat])
+
+    assert apply_promotions([line(in_cat, 3)]).total == D("400.00")  # from the selected category
+    assert apply_promotions([line(explicit, 3)]).total == D("400.00")  # individually selected
+    assert apply_promotions([line(outside, 3)]).total == D("0.00")  # unrelated
+
+
+def test_mixed_product_discount_shows_only_on_eligible_cart_lines(api_client):
+    women = Category.objects.create(name="Women", slug="women")
+    in_cat, explicit, outside = product("1000.00"), product("1000.00"), product("1000.00")
+    ProductCategory.objects.create(product=in_cat, category=women, is_primary=True)
+    make(DiscountKind.PERCENTAGE, target="mixed", categories=[women], products=[explicit], value=D("20"))
+
+    for p in (in_cat, explicit, outside):
+        add_to_cart(api_client, p, quantity=1)
+
+    body = api_client.get("/api/v1/cart/").json()
+    prices = {item["product"]["id"]: D(item["unit_price"]) for item in body["items"]}
+    assert prices[in_cat.id] == D("800.00")
+    assert prices[explicit.id] == D("800.00")
+    assert prices[outside.id] == D("1000.00")  # normal price
+    assert D(body["subtotal"]) == D("2600.00")

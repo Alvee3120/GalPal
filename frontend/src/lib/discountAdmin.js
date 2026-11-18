@@ -25,10 +25,16 @@ export const DISCOUNT_KIND_FIELDS = {
 };
 
 export const DISCOUNT_TARGETS = [
-  { value: "category", label: "Category" },
+  { value: "all", label: "All products" },
+  { value: "category", label: "Specific categories" },
   { value: "products", label: "Specific products" },
+  { value: "mixed", label: "Categories + products" },
 ];
 export const DISCOUNT_TARGET_LABEL = Object.fromEntries(DISCOUNT_TARGETS.map((t) => [t.value, t.label]));
+
+// Which pickers a target shows (and which ids the form sends). Categories and products combine with OR when both are set.
+export const targetUsesCategories = (target) => target === "category" || target === "mixed";
+export const targetUsesProducts = (target) => target === "products" || target === "mixed";
 
 export const DISCOUNT_STATUSES = [
   { value: "active", label: "Active" },

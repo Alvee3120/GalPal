@@ -203,7 +203,13 @@ def apply_promotions(lines, now=None):
         return result
 
     rules = [rule for rule in services.live_rules(now) if rule.kind in CART_KINDS]
-    rules.sort(key=lambda rule: (0 if rule.target_type == DiscountTarget.PRODUCTS else 1, rule.priority, rule.id))
+    rules.sort(
+        key=lambda rule: (
+            0 if rule.target_type in (DiscountTarget.PRODUCTS, DiscountTarget.MIXED) else 1,
+            rule.priority,
+            rule.id,
+        )
+    )
 
     units = []
     for li, line in enumerate(lines):

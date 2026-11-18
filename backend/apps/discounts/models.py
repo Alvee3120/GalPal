@@ -3,8 +3,9 @@ Admin discounts.
 
 Two families share this one model so Admin manages them in a single place:
 
-* **Product price discounts** (`percentage`, `fixed`) — automatic, time-boxed price reductions on one or more categories
-  (with their sub-categories) or on chosen products. They never write a price anywhere: `Product.effective_price`
+* **Product price discounts** (`percentage`, `fixed`) — automatic, time-boxed price reductions on all products, one or
+  more categories (with their sub-categories), chosen products, or both categories and products together. They never
+  write a price anywhere: `Product.effective_price`
   (apps.catalog.models) asks `apps.discounts.services` for the best live discount and compares it with the product's own
   sale price, so the regular price is always intact and everything returns to normal the moment a discount ends or is
   switched off.
@@ -54,8 +55,10 @@ CART_KINDS = frozenset(
 
 
 class DiscountTarget(models.TextChoices):
-    CATEGORY = "category", "Category"
+    ALL = "all", "All products"
+    CATEGORY = "category", "Specific categories"
     PRODUCTS = "products", "Specific products"
+    MIXED = "mixed", "Categories + specific products"
 
 
 class DiscountStatus(models.TextChoices):
@@ -101,8 +104,11 @@ class Discount(TimeStampedModel):
     )
     target_type = models.CharField(max_length=10, choices=DiscountTarget.choices)
     categories = models.ManyToManyField("catalog.Category", blank=True, related_name="discounts",
-                                        help_text="Category target: these categories and every sub-category below them.")
-    products = models.ManyToManyField("catalog.Product", blank=True, related_name="discounts")
+                                        help_text="These categories and every sub-category below them. Combined with "
+                                                  "`products` using OR when both are set.")
+    products = models.ManyToManyField("catalog.Product", blank=True, related_name="discounts",
+                                      help_text="Individually selected products. Combined with `categories` using OR "
+                                                "when both are set.")
 
     # Cart-promotion configuration (null / default for the product kinds).
     min_quantity = models.PositiveIntegerField(

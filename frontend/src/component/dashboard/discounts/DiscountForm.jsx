@@ -7,7 +7,15 @@ import { notify } from "@/lib/notify";
 import formatPrice from "@/lib/formatPrice";
 import { catalogFetch, errorText, joinStoreDateTime, splitStoreDateTime } from "@/lib/productAdmin";
 import { flattenCategoryTree } from "@/lib/categoryAdmin";
-import { DISCOUNT_KIND_FIELDS, DISCOUNT_KINDS, DISCOUNT_TARGETS, discountFetch, isProductKind } from "@/lib/discountAdmin";
+import {
+  DISCOUNT_KIND_FIELDS,
+  DISCOUNT_KINDS,
+  DISCOUNT_TARGETS,
+  discountFetch,
+  isProductKind,
+  targetUsesCategories,
+  targetUsesProducts,
+} from "@/lib/discountAdmin";
 import DualListPicker from "../coupons/DualListPicker";
 
 const INPUT = "checkout-input rounded-lg px-3 py-2.5 text-sm";
@@ -153,8 +161,9 @@ export default function DiscountForm({ discount = null, currencySymbol }) {
     const start = joinStoreDateTime(v.start_date, v.start_time);
     const end = joinStoreDateTime(v.end_date, v.end_time);
     if (end <= start) return "The end must be after the start.";
-    if (v.target_type === "category" && chosenCategories.length === 0) return "Choose at least one category.";
-    if (v.target_type === "products" && products.length === 0) return "Choose at least one product.";
+    if (!DISCOUNT_TARGETS.some((t) => t.value === v.target_type)) return "Choose what this discount applies to.";
+    if (targetUsesCategories(v.target_type) && chosenCategories.length === 0) return "Choose at least one category.";
+    if (targetUsesProducts(v.target_type) && products.length === 0) return "Choose at least one product.";
 
     if (productKind) {
       if (!MONEY.test(v.value.trim()) || Number(v.value) <= 0) return "The discount value must be a number greater than 0.";
@@ -178,8 +187,8 @@ export default function DiscountForm({ discount = null, currencySymbol }) {
       name: v.name.trim(),
       kind: v.kind,
       target_type: v.target_type,
-      category_ids: v.target_type === "category" ? chosenCategories.map((c) => c.id) : [],
-      product_ids: v.target_type === "products" ? products.map((p) => p.id) : [],
+      category_ids: targetUsesCategories(v.target_type) ? chosenCategories.map((c) => c.id) : [],
+      product_ids: targetUsesProducts(v.target_type) ? products.map((p) => p.id) : [],
       starts_at: joinStoreDateTime(v.start_date, v.start_time),
       ends_at: joinStoreDateTime(v.end_date, v.end_time),
       is_active: v.is_active,
@@ -322,9 +331,12 @@ export default function DiscountForm({ discount = null, currencySymbol }) {
       <Section
         title="Applies To"
         description={
-          v.target_type === "category"
-            ? "Every product in the chosen categories, including their sub-categories — products added to them later too."
-            : "Only the products you choose. A product discount takes priority over a category discount."
+          {
+            all: "Every published product in the store, including products added later.",
+            category: "Every product in the chosen categories, including their sub-categories — products added to them later too.",
+            products: "Only the products you choose.",
+            mixed: "Every product in the chosen categories (including sub-categories) plus every product you choose. A product in both gets the discount once.",
+          }[v.target_type] ?? "Choose what this discount applies to."
         }
       >
         <div className="flex flex-col gap-4">
@@ -343,17 +355,24 @@ export default function DiscountForm({ discount = null, currencySymbol }) {
             ))}
           </div>
 
-          {v.target_type === "category" ? (
-            <DualListPicker
-              id="df-categories"
-              label="Categories"
-              options={categories ?? []}
-              chosen={chosenCategories}
-              onChange={setChosenCategories}
-              allText={categories === null ? "Loading categories..." : "No categories chosen yet."}
-            />
+          {v.target_type === "all" ? (
+            <p className="showcase-muted text-sm">All published products are covered — no categories or products to pick.</p>
           ) : (
-            <DualListPicker id="df-products" label="Products" onSearch={searchProducts} chosen={products} onChange={setProducts} showImages allText="No products chosen yet." />
+            <>
+              {targetUsesCategories(v.target_type) && (
+                <DualListPicker
+                  id="df-categories"
+                  label="Categories"
+                  options={categories ?? []}
+                  chosen={chosenCategories}
+                  onChange={setChosenCategories}
+                  allText={categories === null ? "Loading categories..." : "No categories chosen yet."}
+                />
+              )}
+              {targetUsesProducts(v.target_type) && (
+                <DualListPicker id="df-products" label="Products" onSearch={searchProducts} chosen={products} onChange={setProducts} showImages allText="No products chosen yet." />
+              )}
+            </>
           )}
         </div>
       </Section>

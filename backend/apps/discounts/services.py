@@ -54,6 +54,9 @@ class Rule:
     starts_at: object
     ends_at: object
     product_ids: frozenset
+    # The subset of `product_ids` that was selected individually (tier 0). Category-derived / all-products ids are not
+    # in here, so a product-specific rule still beats a category rule for the products an admin picked by hand.
+    product_tier_ids: frozenset = frozenset()
     # Cart-promotion configuration (None / defaults for the product price kinds).
     min_quantity: object = None
     percent_off: object = None
@@ -71,10 +74,9 @@ class Rule:
     def is_live(self, now):
         return self.starts_at <= now < self.ends_at
 
-    @property
-    def tier(self):
-        """0 for a product-specific discount, 1 for a category one (product-specific wins — see admin_price)."""
-        return 0 if self.target_type == DiscountTarget.PRODUCTS else 1
+    def tier_for(self, product_id):
+        """0 for a product the admin picked individually, 1 for a category/all-products one (0 wins — see admin_price)."""
+        return 0 if product_id in self.product_tier_ids else 1
 
     def price_for(self, base):
         """The discounted price of `base`, or None when this rule can't apply (a cart kind, or fixed above the price)."""
@@ -131,11 +133,26 @@ def category_product_ids(category_ids):
     return set(ProductCategory.objects.filter(category_id__in=ids).values_list("product_id", flat=True))
 
 
+def all_product_ids():
+    """Every published (non-deleted) product id — the "All products" target."""
+    from apps.catalog.models import Product, ProductStatus
+
+    return set(Product.objects.filter(status=ProductStatus.PUBLISHED).values_list("id", flat=True))
+
+
 def target_product_ids(discount):
-    """Product ids a discount covers now: its chosen products, or the products of its categories."""
-    if discount.target_type == DiscountTarget.PRODUCTS:
-        return set(discount.products.values_list("id", flat=True))
-    return category_product_ids(discount.categories.values_list("id", flat=True))
+    """
+    Product ids a discount covers now. Categories and individually chosen products are combined with OR and de-duplicated
+    by product id, so a discount that selects both covers every product in those categories plus every chosen product
+    (a product in both lists is counted once). "All products" covers every published product.
+    """
+    if discount.target_type == DiscountTarget.ALL:
+        return all_product_ids()
+    product_ids = set(discount.products.values_list("id", flat=True))
+    category_ids = list(discount.categories.values_list("id", flat=True))
+    if category_ids:
+        product_ids |= category_product_ids(category_ids)
+    return product_ids
 
 
 def _build():
@@ -155,9 +172,14 @@ def _load():
     now = timezone.now()
     rules, by_product = [], {}
     for discount in Discount.objects.filter(is_active=True, ends_at__gt=now).order_by("id"):
+        product_ids = frozenset(target_product_ids(discount))
+        if discount.target_type == DiscountTarget.ALL:
+            tier_ids = frozenset()
+        else:
+            tier_ids = frozenset(discount.products.values_list("id", flat=True)) & product_ids
         rule = Rule(
             id=discount.id, name=discount.name, kind=discount.kind, value=discount.value, target_type=discount.target_type,
-            starts_at=discount.starts_at, ends_at=discount.ends_at, product_ids=frozenset(target_product_ids(discount)),
+            starts_at=discount.starts_at, ends_at=discount.ends_at, product_ids=product_ids, product_tier_ids=tier_ids,
             min_quantity=discount.min_quantity, percent_off=discount.percent_off, free_quantity=discount.free_quantity,
             bundle_price=discount.bundle_price, same_product_group=discount.same_product_group,
             allow_repeat=discount.allow_repeat, priority=discount.priority,
@@ -206,7 +228,7 @@ def admin_price(product_id, base_price, now=None):
         price = rule.price_for(base_price)
         if price is None:
             continue
-        key = (rule.tier, price, rule.id)
+        key = (rule.tier_for(product_id), price, rule.id)
         if best is None or key < best[0]:
             best = (key, price, rule)
     return (best[1], best[2]) if best else (None, None)
@@ -291,16 +313,16 @@ def annotate_admin_price(queryset, now=None):
     if not rules:
         return queryset.annotate(admin_price_db=Value(None, output_field=MONEY))
 
-    def expression(rule):
-        if not rule.product_ids:
+    def expression(rule, ids=None, every_product=False):
+        if not every_product and not ids:
             return None
         base = F("regular_price")
         if rule.kind == DiscountKind.PERCENTAGE:
             price = Round(base * Value((Decimal(100) - rule.value) / Decimal(100)), 2, output_field=MONEY)
-            condition = Q(pk__in=rule.product_ids)
+            condition = Q(pk__isnull=False) if every_product else Q(pk__in=ids)
         else:
             price = base - Value(rule.value, output_field=MONEY)
-            condition = Q(pk__in=rule.product_ids, regular_price__gte=rule.value)
+            condition = Q(regular_price__gte=rule.value) if every_product else Q(pk__in=ids, regular_price__gte=rule.value)
         return Case(When(condition, then=price), default=Value(None, output_field=MONEY), output_field=MONEY)
 
     def lowest(exprs):
@@ -309,9 +331,20 @@ def annotate_admin_price(queryset, now=None):
             return None
         return exprs[0] if len(exprs) == 1 else Least(*exprs, output_field=MONEY)  # PostgreSQL LEAST skips NULLs
 
-    product_level = lowest(expression(r) for r in rules if r.target_type == DiscountTarget.PRODUCTS)
-    category_level = lowest(expression(r) for r in rules if r.target_type == DiscountTarget.CATEGORY)
-    tiers = [t for t in (product_level, category_level) if t is not None]
+    product_level, category_level = [], []
+    for rule in rules:
+        if rule.target_type == DiscountTarget.ALL:
+            category_level.append(expression(rule, every_product=True))
+            continue
+        # Products the admin selected by hand beat category-derived ones (the same tier rule as admin_price).
+        explicit = set(rule.product_tier_ids)
+        if explicit:
+            product_level.append(expression(rule, ids=explicit))
+        derived = set(rule.product_ids) - explicit
+        if derived:
+            category_level.append(expression(rule, ids=derived))
+
+    tiers = [t for t in (lowest(product_level), lowest(category_level)) if t is not None]
     if not tiers:
         return queryset.annotate(admin_price_db=Value(None, output_field=MONEY))
     combined = tiers[0] if len(tiers) == 1 else Coalesce(*tiers, output_field=MONEY)  # product-specific wins
