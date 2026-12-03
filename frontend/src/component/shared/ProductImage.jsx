@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Wordmark from "./Wordmark";
 
 // Product photo that degrades to a faint brand mark when the image is missing or fails to load,
 // so a broken file never shows a broken-image icon or leaks alt text into the tile.
@@ -12,13 +13,9 @@ export default function ProductImage({ src, alt, tight = false, bleed = false })
 
   if (!src || failed) {
     return (
-      <Image
-        src="/assets/galpal/navlogo.svg"
-        alt=""
-        fill
-        sizes="(min-width: 1024px) 12vw, 24vw"
-        className={`object-contain opacity-20 ${tight ? "p-[18%]" : "p-[28%]"}`}
-      />
+      <span aria-hidden="true" className={`absolute inset-0 flex items-center justify-center opacity-20 ${tight ? "text-6xl" : "text-8xl"}`}>
+        <Wordmark monogram className="leading-none" />
+      </span>
     );
   }
 

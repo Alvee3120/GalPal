@@ -294,15 +294,13 @@ def build_invoice(order, request=None):
 # --- PDF -------------------------------------------------------------------------------------------------------------------
 
 
-# The backend can't read the frontend's files at runtime, so the invoice's assets are copies kept here:
-# * galpal-logo.svg = an exact copy of frontend/public/assets/galpal/galpal-logo.svg (keep them identical). Its
-#   "GAL PAL" wordmark is live <text> naming "SORA-Regular, SORA", which browsers don't have, so the site shows it in
-#   the browser's default serif (Times New Roman). The PDF maps that font name to the PDF standard Times-Roman, so the
-#   logo looks the same as on the site.
-# * The website's fonts, embedded in every PDF: Montserrat 400/600/700 (the site's body font, loaded from Google Fonts
-#   on the web — SIL OFL, see Montserrat-OFL.txt) and Honacu (frontend/public/font/honacu.ttf, the site's heading font).
+# The website's fonts are embedded in every PDF: Montserrat 400/600/700 (the site's body font, loaded from Google
+# Fonts on the web — SIL OFL, see Montserrat-OFL.txt) and Honacu (frontend/public/font/honacu.ttf, the site's heading
+# font). The logo is the store name set as text in Honacu, exactly as the site renders it, so no image asset is needed.
 ASSETS = Path(__file__).resolve().parent / "assets"
-LOGO_SVG = ASSETS / "galpal-logo.svg"
+LOGO_TEXT = "GAL PAL"
+# Honacu's advance for LOGO_TEXT, in ems (as ReportLab measures it). Used to size the wordmark to the requested width.
+LOGO_TEXT_EM = 4.748
 FONTS = {
     "Montserrat": "Montserrat-Regular.ttf",
     "Montserrat-SemiBold": "Montserrat-SemiBold.ttf",
@@ -326,23 +324,19 @@ def _register_fonts():
 
 
 def _logo_flowable(max_w):
-    """The GalPal logo as a vector drawing, `max_w` wide, aspect ratio kept (svglib: SVG -> ReportLab graphics)."""
-    try:
-        from reportlab.graphics.shapes import Drawing
-        from svglib.fonts import register_font
-        from svglib.svglib import svg2rlg
+    """The logo: the store name as text in the heading font (Honacu), at most `max_w` points wide."""
+    from reportlab.lib import colors
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph
 
-        for family in ("SORA-Regular", "SORA"):  # the wordmark's font -> Times, as browsers render the site's logo
-            register_font(family, rlgFontName="Times-Roman")
-        logo = svg2rlg(str(LOGO_SVG))
-        scale = max_w / logo.width
-        drawing = Drawing(logo.width * scale, logo.height * scale)
-        logo.scale(scale, scale)
-        drawing.add(logo)
-        drawing.hAlign = "LEFT"
-        return drawing
+    try:
+        size = max_w / LOGO_TEXT_EM  # LOGO_TEXT's advance is LOGO_TEXT_EM * font size, so this fits max_w exactly
+        style = ParagraphStyle(
+            "logo", fontName="Honacu", fontSize=size, leading=size, textColor=colors.HexColor("#6b0127"),
+        )
+        return Paragraph(LOGO_TEXT, style)
     except Exception:  # noqa: BLE001 - still issue the invoice, but say loudly why the logo is missing
-        logger.exception("Invoice PDF: couldn't load the logo from %s", LOGO_SVG)
+        logger.exception("Invoice PDF: couldn't render the logo text")
         return None
 
 
