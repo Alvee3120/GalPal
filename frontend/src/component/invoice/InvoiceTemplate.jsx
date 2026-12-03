@@ -1,5 +1,5 @@
-/* eslint-disable @next/next/no-img-element -- the logo is printed; a plain <img> keeps it in the print layout */
 import { layoutStyle } from "@/lib/invoiceLayout";
+import Wordmark from "@/component/shared/Wordmark";
 import ParcelCodes from "./ParcelCodes";
 
 // The ONE invoice layout (A4 portrait), used for every role and every page that shows an invoice. Pure: it renders
@@ -24,8 +24,10 @@ export default function InvoiceTemplate({ invoice, a4 = false }) {
       <div className="invoice-content">
         <header className="invoice-header">
           <div className="invoice-store">
-            {/* The GalPal logo, the exact file the site footer/dashboard show (its wordmark is the store name). */}
-            <img src="/assets/galpal/galpal-logo.svg" alt={store.name || "GalPal"} width={1012} height={196} className="invoice-logo" />
+            {/* The store's wordmark, as text in the heading font (the same logo the site and PDF use). */}
+            <span className="invoice-logo" role="img" aria-label={store.name || "Gal Pal"}>
+              <Wordmark />
+            </span>
             {store.lines.map((line) => (
               <p key={line} className="invoice-muted">{line}</p>
             ))}

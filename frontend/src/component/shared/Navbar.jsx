@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FiChevronDown } from "react-icons/fi";
 import AccountMenu from "./AccountMenu";
 import MegaMenu from "./MegaMenu";
 import ProductImage from "./ProductImage";
+import Wordmark from "./Wordmark";
 import { useCart } from "@/component/cart/CartProvider";
 import { logoutAction } from "@/app/actions/auth";
 import { notify } from "@/lib/notify";
@@ -481,20 +481,14 @@ export default function Navbar({ announcement = null, megaMenu = null }) {
         </ul>
         <Link
           href="/"
+          aria-label="Gal Pal home"
           className="order-1 shrink-0 md:order-2 md:mx-6"
           onClick={() => {
             setOpen(false);
             closeSearch();
           }}
         >
-          <Image
-            src="/assets/galpal/navlogo.svg"
-            alt="Galpal"
-            width={327}
-            height={226}
-            priority
-            className="h-10 w-auto"
-          />
+          <Wordmark className="block text-2xl leading-none" />
         </Link>
 
         <div className="order-3 ml-auto flex min-w-0 items-center justify-end gap-1 pl-4 sm:gap-2 md:ml-0 md:flex-1">

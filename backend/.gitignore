@@ -11,3 +11,6 @@ staticfiles/
 .vscode/
 .neon
 node_modules/
+
+# Database dumps hold real customer data — never commit them
+backups/*.dump

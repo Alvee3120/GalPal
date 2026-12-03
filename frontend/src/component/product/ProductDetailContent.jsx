@@ -7,6 +7,7 @@ import { FaStar } from "react-icons/fa";
 import { FiCheckCircle } from "react-icons/fi";
 import NotifyMeButton from "@/component/shared/NotifyMeButton";
 import Breadcrumbs from "@/component/shared/Breadcrumbs";
+import Wordmark from "@/component/shared/Wordmark";
 import ProductAccordion from "./ProductAccordion";
 import SaleCountdown from "./SaleCountdown";
 import formatPrice from "@/lib/formatPrice";
@@ -107,7 +108,9 @@ export default function ProductDetailContent({ product, currencySymbol }) {
           {displayImage ? (
             <Image src={displayImage} alt={product.name} fill unoptimized sizes="(min-width: 1024px) 45vw, 90vw" className="object-contain p-6" />
           ) : (
-            <Image src="/assets/galpal/navlogo.svg" alt="" fill sizes="45vw" className="object-contain p-[20%] opacity-20" />
+            <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-9xl opacity-20">
+              <Wordmark monogram className="leading-none" />
+            </span>
           )}
         </div>
         {gallery.length > 1 && (

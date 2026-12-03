@@ -3053,11 +3053,13 @@ a.dashboard-card:hover {
   line-height: var(--inv-small-leading);
 }
 
+/* The store name as text (heading font). "GAL PAL" advances 4.748em in Honacu, so this font size
+   makes the wordmark occupy exactly the "Logo Size" width (--inv-logo), as the old image logo did. */
 .invoice-logo {
   display: block;
-  width: var(--inv-logo);
-  max-width: 100%;
-  height: auto; /* keeps the logo's aspect ratio */
+  font-size: calc(var(--inv-logo) / 4.748);
+  line-height: 1;
+  white-space: nowrap;
   margin-bottom: calc(var(--inv-gap) * 2 / 4);
 }
 

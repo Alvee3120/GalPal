@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { getContactDetails } from "@/lib/siteSettings";
 import FooterWordmark from "./FooterWordmark";
+import Wordmark from "./Wordmark";
 import { SOCIALS, SocialIcon } from "./socialLinks";
 import NewsletterForm from "@/component/content/NewsletterForm";
 
@@ -47,14 +47,8 @@ export default async function Footer() {
       <div className="mx-auto w-full max-w-7xl px-4 pt-14 sm:px-6 lg:px-8 lg:pt-16">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[1.6fr_1fr_1fr_1.4fr] lg:gap-x-10">
           <div className="col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-block">
-              <Image
-                src="/assets/galpal/galpal-logo.svg"
-                alt="Galpal"
-                width={1012}
-                height={196}
-                className="h-12 w-auto"
-              />
+            <Link href="/" aria-label="Gal Pal home" className="inline-block">
+              <Wordmark className="block text-3xl leading-none" />
             </Link>
             <p className="footer-muted mt-4 max-w-sm text-sm leading-relaxed">
               High-performance skincare focused on barrier repair, clinical

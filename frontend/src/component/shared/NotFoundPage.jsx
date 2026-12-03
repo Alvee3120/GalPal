@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import Wordmark from "./Wordmark";
 
 // Editorial 404: a giant "404" whose middle "0" is an arched window holding the GalPal logo.
 // Everything is sized in em from one fluid font-size, so the composition scales as a unit and never overflows.
@@ -23,15 +23,8 @@ export default function NotFoundPage() {
       >
         <span aria-hidden="true">4</span>
         <span aria-hidden="true" className="nf-arch relative mx-[0.03em] inline-block h-[0.86em] w-[0.58em] overflow-hidden rounded-t-full rounded-b-[2.5em]">
-          <span className="nf-float absolute inset-[16%] block">
-            <Image
-              src="/assets/galpal/navlogo.svg"
-              alt=""
-              fill
-              priority
-              sizes="(min-width: 1024px) 10rem, 16vw"
-              className="object-contain"
-            />
+          <span className="nf-float absolute inset-[16%] flex items-center justify-center">
+            <Wordmark monogram className="text-[0.62em] leading-none" />
           </span>
         </span>
         <span aria-hidden="true">4</span>

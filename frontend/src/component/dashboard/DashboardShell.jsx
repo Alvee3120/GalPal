@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiLogOut, FiMenu, FiX } from "react-icons/fi";
@@ -9,6 +8,7 @@ import { logoutAction } from "@/app/actions/auth";
 import { notify } from "@/lib/notify";
 import { navFor, ROLE_LABEL } from "@/lib/dashboardNav";
 import DashboardNavList from "./DashboardNavList";
+import Wordmark from "@/component/shared/Wordmark";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), input';
 
@@ -111,8 +111,8 @@ export default function DashboardShell({ user, children }) {
     <div className="dashboard-shell flex" style={{ minHeight: "100dvh" }}>
       {/* Desktop sidebar: fixed full-height, only the nav links area scrolls — logo, profile, and logout stay put. */}
       <aside className="dashboard-sidebar fixed inset-y-0 left-0 hidden w-64 shrink-0 flex-col gap-6 overflow-hidden p-5 lg:flex" style={{ height: "100dvh" }}>
-        <Link href="/" className="inline-block shrink-0">
-          <Image src="/assets/galpal/galpal-logo.svg" alt="Galpal" width={1012} height={196} className="h-9 w-auto" />
+        <Link href="/" aria-label="Gal Pal home" className="inline-block shrink-0">
+          <Wordmark className="block text-2xl leading-none" />
         </Link>
         {profile}
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -132,8 +132,8 @@ export default function DashboardShell({ user, children }) {
           className="dashboard-drawer__panel absolute left-0 top-0 flex h-dvh w-full max-w-xs flex-col gap-6 overflow-hidden p-5"
         >
           <div className="flex shrink-0 items-center justify-between">
-            <Link href="/" className="inline-block" onClick={() => setOpen(false)}>
-              <Image src="/assets/galpal/galpal-logo.svg" alt="Galpal" width={1012} height={196} className="h-9 w-auto" />
+            <Link href="/" aria-label="Gal Pal home" className="inline-block" onClick={() => setOpen(false)}>
+              <Wordmark className="block text-2xl leading-none" />
             </Link>
             <button ref={closeRef} type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="cart-close flex h-9 w-9 items-center justify-center rounded-full">
               <FiX className="h-5 w-5" aria-hidden="true" />
