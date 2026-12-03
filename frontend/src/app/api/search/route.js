@@ -1,4 +1,5 @@
 import { backendFetch } from "@/lib/backendAuth";
+import { proxyIpHeaders } from "@/lib/proxyIp";
 
 // Proxy to GET /search/ (apps.content — products, categories, brands + autocomplete suggestions).
 export async function GET(request) {
@@ -8,7 +9,7 @@ export async function GET(request) {
   if (limit && /^\d{1,2}$/.test(limit)) params.set("limit", limit);
   let res;
   try {
-    res = await backendFetch(`/search/?${params}`);
+    res = await backendFetch(`/search/?${params}`, { headers: proxyIpHeaders(request) });
   } catch {
     return Response.json({ error: { message: "We couldn't reach the server." } }, { status: 502 });
   }

@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
+import { COOKIE_BASE } from "@/lib/cookieOptions";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://192.168.68.129:8000/api/v1";
 
-// Mirrors the backend's JWT lifetimes and the cookie settings used by the login actions (app/actions/auth.js).
+// Mirrors the backend's JWT lifetimes; the cookie settings themselves are shared (lib/cookieOptions.js).
 const ACCESS_MAX_AGE = 60 * 15;
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 7;
-const COOKIE_BASE = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" };
 
 // The backend burns a refresh token the moment it is used, so two requests arriving together with the same expired
 // session (say the cart and the account, on page load) must share ONE renewal — otherwise the second one is refused

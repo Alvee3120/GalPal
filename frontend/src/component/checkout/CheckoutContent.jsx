@@ -195,12 +195,26 @@ function CheckoutForm({ account }) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        // A throttle is not a bad order: say so plainly (and how long), instead of "unable to place your order"
+        // which sends the shopper back to re-enter everything for a request that never reached the order service.
+        const retryAfter = data?.error?.details?.retry_after;
+        if (res.status === 429) {
+          const wait = Number(retryAfter) > 0 ? ` Try again in about ${Math.max(1, Math.ceil(Number(retryAfter) / 60))} minute(s).` : " Please try again shortly.";
+          notify.error(`Too many checkout attempts.${wait}`);
+          return;
+        }
         notify.error(messageFor({ status: res.status, details: data?.error?.details }, PLACE_ORDER_ERROR));
         return;
       }
+      // The order exists from here on, so nothing below may report it as a failure: saving the address and
+      // refreshing the cart are best effort, and navigation is what actually completes the checkout.
       notify.success("Order placed successfully!");
       if (loggedIn) await rememberCheckoutAddress(values, account.addresses);
-      await refreshCart();
+      try {
+        await refreshCart();
+      } catch {
+        // the cart lives in the backend; a refresh failure only means the badge is briefly stale
+      }
       const orderNumber = data?.order?.number;
       router.push(`/order-confirmation${orderNumber ? `?number=${encodeURIComponent(orderNumber)}` : ""}`);
     } catch {

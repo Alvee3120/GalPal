@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { backendFetch } from "@/lib/backendAuth";
+import { COOKIE_BASE } from "@/lib/cookieOptions";
 
-// Mirrors the cookie settings the login/refresh flows already use (lib/backendAuth.js, app/actions/auth.js).
+// Uses the same cookie settings as the login/refresh flows (lib/cookieOptions.js).
 const ACCESS_MAX_AGE = 60 * 15;
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 7;
-const COOKIE_BASE = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" };
 
 // Proxy to the EXISTING POST /auth/password/change/ (accounts.views.ChangePasswordView) — the only password-change
 // endpoint in the backend, already requiring the current password and validating the new one with Django's own

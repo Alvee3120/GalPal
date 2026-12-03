@@ -186,6 +186,10 @@ PAYMENT_STUB_GATEWAY_BASE_URL = env("PAYMENT_STUB_GATEWAY_BASE_URL", default="ht
 ORDER_DUPLICATE_WINDOW_SECONDS = env.int("ORDER_DUPLICATE_WINDOW_SECONDS", default=300)  # same phone + same items
 ORDER_MAX_PER_PHONE_PER_HOUR = env.int("ORDER_MAX_PER_PHONE_PER_HOUR", default=5)
 CHECKOUT_THROTTLE_RATE = env("CHECKOUT_THROTTLE_RATE", default="30/hour")  # per client IP
+# The per-IP throttles below see the frontend proxy's address, not the visitor's. When the deployment sets this
+# shared secret, the proxy's X-Galpal-Proxy-IP header is trusted (and only then) so each visitor is counted
+# separately — without it every visitor shares one bucket and the whole site throttles itself.
+PROXY_SHARED_SECRET = env("PROXY_SHARED_SECRET", default="")
 ORDER_TRACK_THROTTLE_RATE = env("ORDER_TRACK_THROTTLE_RATE", default="30/hour")  # per client IP
 STOCK_NOTIFICATION_THROTTLE_RATE = env("STOCK_NOTIFICATION_THROTTLE_RATE", default="30/hour")  # per client IP
 # Module 14 (customer care)

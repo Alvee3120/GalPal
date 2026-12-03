@@ -15,6 +15,9 @@ const securityHeaders = [
 const nextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
+  // Self-hosted Node deployment (systemd + nginx on a VM) needs the standalone server.js bundle.
+  // Left off by default so the Cloudflare/OpenNext build keeps its own output layout.
+  ...(process.env.BUILD_TARGET === "node" ? { output: "standalone" } : {}),
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

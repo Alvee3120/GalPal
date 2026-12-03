@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { COOKIE_BASE } from "@/lib/cookieOptions";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://192.168.68.129:8000/api/v1";
 
@@ -51,9 +52,8 @@ function toErrorState({ status, data, network }, values, fallback) {
 
 async function startSession({ access, refresh }) {
   const store = await cookies();
-  const base = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" };
-  store.set("access_token", access, { ...base, maxAge: ACCESS_MAX_AGE });
-  store.set("refresh_token", refresh, { ...base, maxAge: REFRESH_MAX_AGE });
+  store.set("access_token", access, { ...COOKIE_BASE, maxAge: ACCESS_MAX_AGE });
+  store.set("refresh_token", refresh, { ...COOKIE_BASE, maxAge: REFRESH_MAX_AGE });
 }
 
 const text = (formData, key) => String(formData.get(key) ?? "").trim();
@@ -94,11 +94,18 @@ export async function loginAction(_prev, formData) {
   return {
     success: true,
     message: "Login successful!",
-    redirectTo: result.data.must_change_password ? "/account" : "/",
+    redirectTo: afterLoginPath(result.data),
     error: "",
     fieldErrors: {},
     values: {},
   };
+}
+
+// Where a signed-in user belongs: staff to their dashboard, everyone else to the storefront.
+// A generated password still has to be replaced first (the backend flags this on the login response).
+function afterLoginPath({ must_change_password, user } = {}) {
+  if (must_change_password) return "/account";
+  return user?.role === "admin" || user?.role === "cce" ? "/dashboard" : "/";
 }
 
 // Forgot password, step 1: the EXISTING POST /auth/password/forgot/ { identifier } (apps.accounts.views.ForgotPasswordView).

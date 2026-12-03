@@ -2,6 +2,27 @@
 from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle
 
+# The Next.js server proxies these endpoints, so every request arrives from 127.0.0.1 and a per-IP throttle would
+# otherwise treat the whole site as a single client. The proxy sends the visitor's address plus this shared secret;
+# the address is only believed when the secret matches, so a visitor can't spoof it by sending the header directly.
+FORWARDED_IP_HEADER = "HTTP_X_GALPAL_PROXY_IP"
+FORWARDED_SECRET_HEADER = "HTTP_X_GALPAL_PROXY_SECRET"
+
+
+def client_ip(request):
+    """
+    The visitor's address as forwarded by our own proxy, else the connection's socket address.
+
+    Without a configured secret (or with a wrong one) the header is ignored entirely: the safe default for any
+    caller that is not our proxy.
+    """
+    secret = getattr(settings, "PROXY_SHARED_SECRET", "")
+    if secret and request.META.get(FORWARDED_SECRET_HEADER) == secret:
+        forwarded = request.META.get(FORWARDED_IP_HEADER, "").strip()
+        if forwarded:
+            return forwarded
+    return request.META.get("REMOTE_ADDR") or None
+
 
 class _IPThrottle(SimpleRateThrottle):
     setting_name = ""
@@ -10,7 +31,7 @@ class _IPThrottle(SimpleRateThrottle):
         return getattr(settings, self.setting_name)
 
     def get_cache_key(self, request, view):
-        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+        return self.cache_format % {"scope": self.scope, "ident": client_ip(request)}
 
 
 class CheckoutThrottle(_IPThrottle):

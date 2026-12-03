@@ -69,7 +69,7 @@ export function addressToValues(address, profile) {
 
 // Initial form values for a logged-in customer: their default address (else the newest), with the profile filling gaps.
 export function initialValuesFor(profile, addresses) {
-  const preferred = addresses.find((a) => a.is_default) ?? addresses[0];
+  const preferred = (addresses ?? []).find((a) => a.is_default) ?? addresses?.[0];
   return { ...addressToValues(preferred, profile), email: profile?.email ?? "", note: "", saveDetails: false };
 }
 
@@ -77,14 +77,14 @@ export function initialValuesFor(profile, addresses) {
 // saved address (older ones are kept), unless an identical one already exists — then that one just becomes the default.
 // Best effort: the order has already succeeded, so a failure here is ignored rather than reported as an order failure.
 export async function rememberCheckoutAddress(values, addresses) {
-  const fields = {
-    full_name: values.fullName.trim(),
-    phone: normalizeBdPhone(values.phone),
-    district: values.city,
-    area: isDhaka(values.city) ? values.zone : "",
-    address_line: values.address.trim(),
-  };
   try {
+    const fields = {
+      full_name: values.fullName.trim(),
+      phone: normalizeBdPhone(values.phone),
+      district: values.city,
+      area: zoneFromArea(values.city, values.zone),
+      address_line: values.address.trim(),
+    };
     const same = addresses.find(
       (a) =>
         a.address_line === fields.address_line &&

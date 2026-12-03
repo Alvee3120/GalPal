@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { backendFetch } from "@/lib/backendAuth";
+import { COOKIE_BASE } from "@/lib/cookieOptions";
 
 // Thin proxy to the backend cart API (GET /cart/, POST /cart/items/, PATCH|DELETE /cart/items/{id}/,
 // POST|DELETE /cart/coupon/). The backend URL stays server-side; the guest cart token lives in an httpOnly
@@ -45,13 +46,7 @@ async function handler(request, { params }) {
   const data = await res.json().catch(() => null);
 
   if (data?.cart_token) {
-    store.set("cart_token", data.cart_token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: CART_TOKEN_MAX_AGE,
-    });
+    store.set("cart_token", data.cart_token, { ...COOKIE_BASE, maxAge: CART_TOKEN_MAX_AGE });
   }
 
   // Cart item images come back as relative /media paths; make them absolute for the browser.

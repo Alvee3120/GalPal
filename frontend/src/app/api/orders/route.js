@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { backendFetch } from "@/lib/backendAuth";
+import { proxyIpHeaders } from "@/lib/proxyIp";
 
 // Thin proxy to the EXISTING orders API — the backend URL stays server-side, and a session (if any) always comes
 // from the token, never from anything the browser claims. Two real backend endpoints live under this one path:
@@ -32,7 +33,13 @@ export async function POST(request) {
 
   let res;
   try {
-    res = await backendFetch("/checkout/", { method: "POST", body, headers: cartToken ? { "X-Cart-Token": cartToken } : {} });
+    // The proxy's own address is all the backend would otherwise see, so the visitor's IP travels alongside it
+    // (checkout is throttled per visitor; see backend apps/orders/throttles.py).
+    res = await backendFetch("/checkout/", {
+      method: "POST",
+      body,
+      headers: { ...(cartToken ? { "X-Cart-Token": cartToken } : {}), ...proxyIpHeaders(request) },
+    });
   } catch {
     return Response.json({ error: { message: "We couldn't reach the server." } }, { status: 502 });
   }
